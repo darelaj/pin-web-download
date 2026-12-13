@@ -190,3 +190,18 @@ The user-approved Pins were tested via POST /api/metadata with the production pu
 An earlier direct structural request using the same pinned transport failed with EAI_AGAIN at DNS before a response. No real preview/download request could be made after metadata failed. No transport, DNS, proxy, certificate or authentication safeguard was bypassed to make it work. No raw response HTML, Relay payload, media URL or personal content was saved. The parent's separately supplied clean no-cookie observations reported matching self-bound page records and MP4 HEAD responses (342753 and 306210 bytes respectively), but those are **not local test passes**. Actual end-to-end download compatibility of this implementation still requires a network-enabled reviewer run.
 
 No local Docker/OCI runtime is available, so no fresh container build/run or CI for these new commits was claimed. The existing verify-only workflow covers the full Node suite and both browser fixture providers after publication. Parent will review/publish/run CI; no push, merge, hosting change or deployment was performed here.
+
+## Live-page compatibility fix — 2026-12-13
+
+First live structural QA. Two user-approved sample Pins and one repin canonical page were fetched anonymously (no cookies or auth, app User-Agent) into a temporary scratch directory; raw HTML is not committed.
+
+| Input | Before | After |
+|---|---|---|
+| id.pinterest.com/pin/1013943303628436870/ | `public_access_unverified` (legacy companion record with `privacy:"public"`, `is_playable:false`, no `videos`) | 200, 384×368 MP4, real download 342753 bytes, `ftyp` verified, poster 200 |
+| www.pinterest.com/pin/965037026412629984/ (repin → canonical it.pinterest.com) | parsed, title "Untitled Pin" | parsed with alias proof, 576×606 MP4, title from same-record display text; live app run limited by sandbox allowlist for it.pinterest.com |
+
+```text
+node@24.24.0 --test: 70 passed, 0 failed
+```
+
+The live app run used a scratch-only proxy-aware injected `request` because this sandbox can only egress through an HTTP proxy. The production transport is unchanged and requires direct DNS/HTTPS.

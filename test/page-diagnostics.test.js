@@ -62,3 +62,14 @@ test('HTTP metadata entry distinguishes unavailable signed-out shell, conflictin
   assert.equal(mediaRequests, 0);
   assert.deepEqual(pageRequests, Array(4).fill('https://pinterest.com/pin/1/'));
 });
+test('explicit signed-out image Pins report not_video instead of a blocked or hidden-video error', () => {
+  // Sanitized structure of a live image Pin: explicit is_video:false, null videos, no story media, no Relay.
+  const image = { is_private: undefined, privacy: 'public', is_video: false, is_playable: false, videos: null, story_pin_data: null };
+  assert.throws(() => parsePublicPinHTML(publicHTML('1', image, '__PWS_INITIAL_PROPS__'), '1'), { code: 'not_video' });
+  // Restriction signals still take precedence over the friendlier diagnosis.
+  assert.throws(() => parsePublicPinHTML(publicHTML('1', { ...image, requires_login: true }, '__PWS_INITIAL_PROPS__'), '1'), { code: 'page_blocked' });
+  assert.throws(() => parsePublicPinHTML(publicHTML('1', { ...image, privacy: 'secret' }, '__PWS_INITIAL_PROPS__'), '1'), { code: 'public_access_unverified' });
+  // Without an explicit is_video:false, or with story media present, it is not diagnosed as an image.
+  assert.throws(() => parsePublicPinHTML(publicHTML('1', { ...image, is_video: undefined }, '__PWS_INITIAL_PROPS__'), '1'), { code: /page_blocked|page_video_unavailable/ });
+  assert.throws(() => parsePublicPinHTML(publicHTML('1', { ...image, story_pin_data: { pages: [{ blocks: [{ video: { video_list: {} } }] }] } }, '__PWS_INITIAL_PROPS__'), '1'), { code: /page_blocked|page_video_unavailable/ });
+});

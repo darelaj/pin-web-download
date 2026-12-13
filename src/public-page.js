@@ -109,8 +109,11 @@ function readPublicPinPage(html, id, allowAlias) {
   const videoList = pin.videos?.video_list;
   // is_playable describes the legacy top-level video only. Live Idea Pin records carry is_playable:false
   // with no top-level videos while their media lives in the validated Relay completion; it gates legacy media.
-  if (pin.is_playable === false && (videoList != null || !relay)) fail('page_blocked', 422);
   if (pin.is_unavailable === true || pin.requires_login === true || pin.is_drm === true || pin.is_encrypted === true || pin.drm != null || pin.license_url || pin.embed?.src) fail('page_blocked', 422);
+  // Diagnosis only: an unrestricted record that explicitly says it is not a video, with no video
+  // list, story media or Relay media, is an image Pin. Nothing is extracted from it.
+  if (!relay && pin.is_video === false && videoList == null && pin.videos == null && pin.story_pin_data == null) fail('not_video', 422);
+  if (pin.is_playable === false && (videoList != null || !relay)) fail('page_blocked', 422);
   if (videoList == null) { if (relay) return finish(relay); fail('page_video_unavailable', 422); }
   if (!record(videoList)) fail('page_metadata_unsupported', 422);
   const entries = Object.entries(videoList);

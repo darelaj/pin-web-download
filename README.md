@@ -65,6 +65,13 @@ HTML is limited to 2 MiB/page, each completed script to 512 KiB, the encoded des
 
 **Local live acceptance remains unverified.** The two explicitly approved public samples were attempted through the app's metadata endpoint. This runtime returned `502 upstream_unavailable` for both; a guarded request exposed `EAI_AGAIN` at DNS before any Pinterest response. The parent supplied separately verified no-cookie page/HEAD observations that informed the synthetic fixtures; those are not counted as local end-to-end passes. See QA.md. No live HTML, personal media or raw Relay fixture was committed. Do not weaken transport/auth/privacy checks to make a failed live request succeed.
 
+## Troubleshooting downloads
+
+- `provider_disabled` (503): the default provider is `official`. For link-only downloads set `PINTEREST_PROVIDER=public-page` and `PINTEREST_PUBLIC_PAGE_ENABLED=true` (see above) and restart.
+- `upstream_unavailable` (502) on every link: the server needs direct outbound DNS and HTTPS to Pinterest hosts. The transport deliberately ignores `HTTP(S)_PROXY` and pins the checked IP, so a host whose only egress is an HTTP proxy cannot fetch pages.
+- Repins/aliases fetch the canonical Pin page once (its locale host, e.g. `it.pinterest.com`); that host must also be reachable.
+- `page_blocked`, `public_access_unverified`, `hls_unsupported`: the page showed a restriction, no positive public signal, or only HLS. These fail closed by design.
+
 ## Security and limits
 
 - HTTPS-only explicit Pinterest input hosts, canonical numeric Pin paths and `pin.it` links. Short links use at most four manually validated, anonymous HEAD hops. The exact `api.pinterest.com/url_shortener/<original-code>/redirect/` handoff is accepted only as a redirect from the same `pin.it` short code; it is never valid external input and receives no authorization/cookies. Terminal `/pin/<digits>/sent/` links are reduced to canonical Pin identity and their query is discarded, without fetching the terminal route. Official mode reads no page bodies; opted-in public mode reads the requested Pin page plus at most one independently corroborated canonical alias page, with bounded same-Pin redirects. Unsupported locale hosts fail closed; new ones require code review.

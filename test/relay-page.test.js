@@ -54,3 +54,19 @@ test('alias canonical/OG origin and agreement remain strict before any independe
     assert.equal(calls, 1);
   }
 });
+test('live-shaped legacy companion record without its own media does not mask valid anonymous Relay data', () => {
+  // Sanitized structure observed on current anonymous Idea Pin video pages: the legacy record states Pin
+  // privacy as a string, carries is_playable:false and no top-level videos, and keeps only HLS in story pages.
+  const companion = { is_private: undefined, privacy: 'public', is_playable: false, videos: undefined, story_pin_data: { pages: [{ blocks: [{ video: { video_list: { V_HLSV3_MOBILE: { url: 'https://v1.pinimg.com/generated.m3u8' } } } }] }] } };
+  const page = publicHTML('1', companion, '__PWS_INITIAL_PROPS__') + relayScript('1');
+  const result = parsePublicPinHTML(page, '1');
+  assert.equal(result.variants.length, 1); assert.equal(result.variants[0].url, 'https://v1.pinimg.com/generated.mp4');
+  // Explicit contradictions in the companion still fail closed.
+  for (const bad of [{ privacy: 'secret' }, { privacy: undefined }, { is_private: true }, { board: { privacy: 'secret' } }, { requires_login: true }, { is_drm: true }, { is_secret: true }]) {
+    assert.throws(() => parsePublicPinHTML(publicHTML('1', { ...companion, ...bad }, '__PWS_INITIAL_PROPS__') + relayScript('1'), '1'), { code: /public_access_unverified|page_blocked/ }, JSON.stringify(bad));
+  }
+  // Without Relay media, a not-playable legacy record still cannot supply a video.
+  assert.throws(() => parsePublicPinHTML(publicHTML('1', companion, '__PWS_INITIAL_PROPS__'), '1'), { code: /page_blocked|page_video_unavailable/ });
+  // A legacy record that does carry its own media keeps the strict is_playable gate.
+  assert.throws(() => parsePublicPinHTML(publicHTML('1', { is_playable: false }), '1'), { code: 'page_blocked' });
+});

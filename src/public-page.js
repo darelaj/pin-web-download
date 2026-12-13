@@ -99,10 +99,18 @@ function readPublicPinPage(html, id, allowAlias) {
   }
   if (candidates.some(candidate => !isDeepStrictEqual(candidate, candidates[0]))) fail('page_metadata_unsupported', 422);
   const pin = candidates[0]; const board = pin.board;
-  if (pin.is_private !== false || !record(board) || !['public', 'PUBLIC'].includes(board.privacy) ||
+  const publicValue = value => ['public', 'PUBLIC'].includes(value);
+  // Positive Pin signal: explicit is_private:false, or (when is_private is absent) an explicit public
+  // privacy string, as current live pages state it. Any contradiction between the two fails closed.
+  const pinPublic = pin.is_private === false ? pin.privacy === undefined || publicValue(pin.privacy) :
+    pin.is_private === undefined && publicValue(pin.privacy);
+  if (!pinPublic || !record(board) || !publicValue(board.privacy) ||
       [pin.is_secret, pin.is_removable, board.is_private, board.is_protected, board.is_ads_only].some(value => value !== undefined && value !== false)) fail('public_access_unverified', 403);
-  if (pin.is_unavailable === true || pin.is_playable === false || pin.requires_login === true || pin.is_drm === true || pin.is_encrypted === true || pin.drm != null || pin.license_url || pin.embed?.src) fail('page_blocked', 422);
   const videoList = pin.videos?.video_list;
+  // is_playable describes the legacy top-level video only. Live Idea Pin records carry is_playable:false
+  // with no top-level videos while their media lives in the validated Relay completion; it gates legacy media.
+  if (pin.is_playable === false && (videoList != null || !relay)) fail('page_blocked', 422);
+  if (pin.is_unavailable === true || pin.requires_login === true || pin.is_drm === true || pin.is_encrypted === true || pin.drm != null || pin.license_url || pin.embed?.src) fail('page_blocked', 422);
   if (videoList == null) { if (relay) return finish(relay); fail('page_video_unavailable', 422); }
   if (!record(videoList)) fail('page_metadata_unsupported', 422);
   const entries = Object.entries(videoList);

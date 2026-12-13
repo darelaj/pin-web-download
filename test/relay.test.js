@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeCompletedRelay, readRelayPins } from '../src/relay.js';
-import { relayScript } from '../scripts/public-page-fixture.mjs';
+import { relayHTML, relayScript } from '../scripts/public-page-fixture.mjs';
+import { parsePublicPinHTML } from '../src/public-page.js';
 const content = html => html.slice(html.indexOf('>') + 1, html.lastIndexOf('</script>'));
 const body = options => content(relayScript('1', options));
 test('exact completed wrapper is decoded strictly as JSON data with no JS execution', () => {
@@ -38,4 +39,9 @@ test('Relay source and descriptor size/depth/count caps apply before accepting m
 test('explicit access errors cannot be masked by otherwise usable anonymous media', () => {
   for (const pin of [{ error: { message: 'restricted fixture' } }, { errors: [{ message: 'denied fixture' }] }, { statusCode: 403 }, { requires_auth: true }, { is_restricted: true }, { isAuth: true }]) assert.throws(() => readRelayPins([body({ pin })], '1'));
   assert.throws(() => readRelayPins([body({ payload: { data: { v3GetPinQueryv2: { error: { message: 'access denied' }, data: null } } } }), body()], '1'), { code: 'page_blocked' });
+});
+test('blank Relay title/description fall back to same-record display or SEO text', () => {
+  const html = relayHTML('1', { script: relayScript('1', { pin: { title: '', gridTitle: '', description: ' ', unauthOnPageTitle: 'Display title', seoDescription: 'SEO description' } }) });
+  const result = parsePublicPinHTML(html, '1');
+  assert.equal(result.title, 'Display title'); assert.equal(result.description, 'SEO description');
 });

@@ -51,6 +51,7 @@ export function assertUnrestricted(value) {
   if (value.isPublic !== undefined && value.isPublic !== true) fail('public_access_unverified', 403);
   if (value.isPlayable === false || value.is_playable === false || value.drm != null || value.licenseUrl || value.license_url || value.encryption || value.error || value.errors?.length || Number(value.statusCode) >= 400 || value.accessDenied || value.gateReason || value.restrictionReason || value.embed?.src) fail('page_blocked', 422);
 }
+const firstText = (value, keys) => keys.map(key => value[key]).find(text => typeof text === 'string' && text.trim()) ?? '';
 function typedIdentity(value, id) {
   if (typeof value !== 'string' || value.length > 128 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) fail('pin_identity_mismatch', 422);
   const decoded = Buffer.from(value, 'base64');
@@ -114,7 +115,11 @@ export function readRelayPins(scripts, id) {
         }
       }
     }
-    if (complete) { title ||= typeof pin.title === 'string' ? pin.title : ''; description ||= typeof pin.description === 'string' ? pin.description : ''; }
+    if (complete) {
+      // Live pages often leave title/description blank and fill only the display or SEO variants.
+      title ||= firstText(pin, ['title', 'gridTitle', 'unauthOnPageTitle', 'seoTitle']);
+      description ||= firstText(pin, ['description', 'closeupUnifiedDescription', 'unauthOnPageDescription', 'seoDescription']);
+    }
   }
   if (!bound) return null;
   return mapPin({ id, title, description, media: { media_type: 'multiple_videos', items: [...variants.values()] } }, id);
